@@ -17,6 +17,15 @@ it('renders crawlable content and escapes metadata/JSON without creating executa
   expect(html).not.toContain('<script>bad()');
   expect(html).toContain('\\u003c/script>');
 });
+it('inserts dollar sequences from titles and article text literally', () => {
+  const text = 'Oil $&amp; gas at $$5, $` and $\' here';
+  const html = renderPublicPage(shell, { ...HOME_METADATA, title: `Price $& title`, html: `<p>${text}</p>`, jsonLd: [{ headline: '$&' }] });
+  expect(html).toContain(`<div id="root"><p>${text}</p></div>`);
+  expect(html).toContain('<title>Price $&amp; title</title>');
+  expect(html.match(/<div id="root">/g)).toHaveLength(1);
+  expect(html.match(/<head>/g)).toHaveLength(1);
+});
+
 it('never forwards viewer credentials when fetching public HTML and responds 404 to unpublished articles', async () => {
   const { context, fetcher } = setup(new Response('{}', { status: 404 }));
   const response = await seo(new Request('https://sautuk.com/posts/draft', { headers: { authorization: 'Bearer private', cookie: 'secret=private' } }), context);

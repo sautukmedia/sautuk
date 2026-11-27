@@ -49,6 +49,8 @@ export function renderHead(page: SeoMetadata): string {
 }
 export function renderPublicPage(shell: string, page: PublicPage): string {
   const cleaned = shell.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta\s+[^>]*name=["']description["'][^>]*>/gi, '');
-  return cleaned.replace('</head>', `${renderHead(page)}<style>.seo-brand,.seo-fallback{max-width:54rem;margin:auto;padding:1.5rem}.seo-brand a{font-size:2rem;font-weight:bold}.seo-fallback h1{font-size:2.25rem;line-height:1.6}.seo-fallback p{line-height:1.9}.seo-fallback article{margin-bottom:2rem}.seo-fallback img{max-width:100%;height:auto;border-radius:.5rem}</style></head>`)
-    .replace(/<div id="root">\s*<\/div>/, `<div id="root">${page.html}</div><script id="sautuk-page-data" type="application/json">${jsonForHtml({ ...page, html: undefined })}</script>`);
+  // Replacer functions insert text literally; a replacement string would expand
+  // "$&", "$`" and "$$" found in titles or article text (e.g. escaped "$&amp;").
+  return cleaned.replace('</head>', () => `${renderHead(page)}<style>.seo-brand,.seo-fallback{max-width:54rem;margin:auto;padding:1.5rem}.seo-brand a{font-size:2rem;font-weight:bold}.seo-fallback h1{font-size:2.25rem;line-height:1.6}.seo-fallback p{line-height:1.9}.seo-fallback article{margin-bottom:2rem}.seo-fallback img{max-width:100%;height:auto;border-radius:.5rem}</style></head>`)
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${page.html}</div><script id="sautuk-page-data" type="application/json">${jsonForHtml({ ...page, html: undefined })}</script>`);
 }
