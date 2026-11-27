@@ -30,8 +30,10 @@ export class MediaService {
       where: {
         AND: [
           {
+            // The stored URL carries the extension verified from the file's
+            // bytes; the original filename may have none or a different one.
             OR: ['.jpg', '.jpeg', '.png', '.webp', '.gif'].map((extension) => ({
-              filename: { endsWith: extension, mode: 'insensitive' as const },
+              s3Url: { endsWith: extension, mode: 'insensitive' as const },
             })),
           },
           { filename: { contains: search.trim(), mode: 'insensitive' } },

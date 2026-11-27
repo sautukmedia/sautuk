@@ -14,6 +14,7 @@ import {
   UseInterceptors,
   DefaultValuePipe,
   ParseIntPipe,
+  ParseEnumPipe,
 } from '@nestjs/common';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -51,7 +52,8 @@ export class PostsController {
     @Query('categoryId') categoryId?: string,
     @Query('tagId') tagId?: string,
     @Query('q') q?: string,
-    @Query('status') status?: PostStatus,
+    @Query('status', new ParseEnumPipe(PostStatus, { optional: true }))
+    status?: PostStatus,
     @Query('featured') featured?: string,
     @Query('popular') popular?: string,
     @Req() req?: express.Request,

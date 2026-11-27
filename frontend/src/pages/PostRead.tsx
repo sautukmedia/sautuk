@@ -11,6 +11,7 @@ import { getPost, getPosts, apiFetch } from '../services/api';
 import DOMPurify from 'dompurify';
 import { articleMetadata, NOT_FOUND_METADATA } from '../seo/metadata';
 import { usePageMetadata } from '../seo/usePageMetadata';
+import { speechText } from '../services/speech-text';
 
 const TwitterIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
@@ -28,7 +29,8 @@ export default function PostRead() {
   const { slug } = useParams<{ slug: string }>();
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
+  // Speech belongs to one article; opening another article stops it automatically.
+  const [speakingPostId, setSpeakingPostId] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +67,7 @@ export default function PostRead() {
     enabled: !!slug,
     retry: 1,
   });
+  const isPlaying = !!post && speakingPostId === post.id;
   const metadata = useMemo(() => post ? articleMetadata(post) : isError ? NOT_FOUND_METADATA : null, [post, isError]);
   usePageMetadata(metadata);
 
@@ -102,37 +105,29 @@ export default function PostRead() {
     };
   }, []);
 
+  // Read the latest article data without restarting speech when the same
+  // article is merely refreshed (e.g. pre-rendered data replaced by the API).
+  const speechSourceRef = useRef<{ title: string; content: string } | null>(null);
+  useEffect(() => {
+    speechSourceRef.current = post ? { title: post.title, content: post.content } : null;
+  }, [post]);
+
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
-
-    if (isPlaying && post) {
-      // Cancel any ongoing speech
+    const source = speechSourceRef.current;
+    if (!isPlaying || !source) {
       window.speechSynthesis.cancel();
-
-      // Clean up HTML syntax for better reading (since we migrated to ReactQuill WYSIWYG)
-      const cleanContent = post.content
-        .replace(/<\/p>|<br\s*\/?>/gi, '. ') // Add pauses at the end of paragraphs/breaks
-        .replace(/<[^>]*>/g, '') // Remove all remaining HTML tags
-        .replace(/&nbsp;/g, ' ') // Clean up HTML entities
-        .replace(/\s+/g, ' ') // Collapse multiple spaces
-        .trim();
-
-      const textToRead = `${post.title}. ${cleanContent}`;
-      
-      const utterance = new SpeechSynthesisUtterance(textToRead);
-      utterance.lang = 'hi-IN'; // Set to Hindi
-      utterance.rate = 0.9;     // Slightly slower for better Hindi pronunciation
-      
-      // Reset button state when reading finishes or errors
-      utterance.onend = () => setIsPlaying(false);
-      utterance.onerror = () => setIsPlaying(false);
-
-      window.speechSynthesis.speak(utterance);
-    } else {
-      // Stop playing if button is toggled off
-      window.speechSynthesis.cancel();
+      return;
     }
-  }, [isPlaying, post]);
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(speechText(source.title, source.content));
+    utterance.lang = 'hi-IN'; // Set to Hindi
+    utterance.rate = 0.9;     // Slightly slower for better Hindi pronunciation
+    // Reset button state when reading finishes or errors
+    utterance.onend = () => setSpeakingPostId(null);
+    utterance.onerror = () => setSpeakingPostId(null);
+    window.speechSynthesis.speak(utterance);
+  }, [isPlaying, post?.id]);
 
 
   // Format publication date
@@ -330,7 +325,7 @@ export default function PostRead() {
           {/* Audio Player Component Mock */}
           <div className="flex items-center gap-3">
             <button 
-              onClick={() => setIsPlaying(!isPlaying)}
+              onClick={() => setSpeakingPostId(isPlaying ? null : post.id)}
               className={`flex items-center gap-2 px-4.5 py-2 rounded-full font-bold text-xs transition-all cursor-pointer ${
                 isPlaying 
                   ? 'bg-sautuk-accent text-white shadow-md scale-105' 

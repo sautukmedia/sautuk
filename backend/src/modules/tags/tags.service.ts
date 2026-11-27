@@ -98,7 +98,9 @@ export class TagsService {
 
     if (dto.slug && dto.slug.trim() !== '') {
       slug = this.slugify(dto.slug);
-    } else if (dto.name) {
+    } else if (dto.slug !== undefined && dto.name) {
+      // An explicitly cleared URL is regenerated from the name; renaming alone
+      // keeps the existing URL so published links do not break.
       slug = this.slugify(dto.name);
     }
     if (!slug)

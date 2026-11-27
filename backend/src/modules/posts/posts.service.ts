@@ -670,10 +670,11 @@ export class PostsService {
   }
 
   // Delete Post
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(idOrSlug: string) {
+    // Delete by the resolved id, so a slug finds and removes the same post.
+    const post = await this.findOne(idOrSlug);
     const deletedPost = await this.prisma.post.delete({
-      where: { id },
+      where: { id: post.id },
     });
     await this.invalidateCache();
     return deletedPost;

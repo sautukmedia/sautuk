@@ -58,6 +58,10 @@ export default function PostsManager({ onCreateClick, onEditClick }: PostsManage
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-posts'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
+      addToast('लेख हटा दिया गया।', 'success');
+    },
+    onError: (err: Error) => {
+      addToast(`लेख हटाने में विफल: ${err.message}`, 'error');
     },
   });
 
