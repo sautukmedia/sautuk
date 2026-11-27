@@ -16,6 +16,7 @@ import {
   ParseIntPipe,
   ParseEnumPipe,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -149,7 +150,9 @@ export class PostsController {
     return post;
   }
 
-  // Record view count (Public)
+  // Record view count (Public). Limited per client so views cannot be inflated
+  // in bulk, and so each view's row lock cannot be hammered.
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post(':idOrSlug/view')
   async trackView(@Param('idOrSlug') idOrSlug: string) {
     return this.postsService.trackView(idOrSlug);

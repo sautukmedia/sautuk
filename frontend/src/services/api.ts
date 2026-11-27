@@ -1,4 +1,5 @@
 import { useAuthStore } from '../store/useAuthStore';
+import { responseError } from './http-error';
 import type { Post, PostSummary } from './types';
 import { apiRequestUrl } from './api-config';
 
@@ -92,8 +93,7 @@ export async function getPosts(filters: { categoryId?: string; tagId?: string; q
   const queryStr = params.toString() ? `?${params.toString()}` : '';
   const res = await apiFetch(`/posts${queryStr}`);
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to fetch posts');
+    throw await responseError(res, 'Failed to fetch posts');
   }
   return res.json();
 }
@@ -108,8 +108,7 @@ export async function getPost(idOrSlug: string): Promise<Post> {
     res = await apiFetch(`/posts/${idOrSlug}`);
   }
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to fetch post');
+    throw await responseError(res, 'Failed to fetch post');
   }
   return res.json();
 }
@@ -121,8 +120,7 @@ export async function createPost(postData: Record<string, unknown>) {
     body: JSON.stringify(postData),
   });
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to create post');
+    throw await responseError(res, 'Failed to create post');
   }
   return res.json();
 }
@@ -134,8 +132,7 @@ export async function updatePost(id: string, postData: Record<string, unknown>) 
     body: JSON.stringify(postData),
   });
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to update post');
+    throw await responseError(res, 'Failed to update post');
   }
   return res.json();
 }
@@ -146,8 +143,7 @@ export async function deletePost(id: string) {
     method: 'DELETE',
   });
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to delete post');
+    throw await responseError(res, 'Failed to delete post');
   }
   return res.json();
 }

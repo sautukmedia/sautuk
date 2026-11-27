@@ -1,4 +1,5 @@
 import type { Taxonomy, PostSummary } from '../../services/types';
+import { responseError } from '../../services/http-error';
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -283,8 +284,7 @@ function PostEditorSession({ postId, onClose }: PostEditorProps) {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Autosave failed');
+        throw await responseError(res, 'Autosave failed');
       }
       return res.json();
     },
@@ -408,8 +408,7 @@ function PostEditorSession({ postId, onClose }: PostEditorProps) {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Saving post failed');
+        throw await responseError(res, 'Saving post failed');
       }
       return res.json();
     },
@@ -655,7 +654,9 @@ function PostEditorSession({ postId, onClose }: PostEditorProps) {
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              {originalStatus === 'PUBLISHED' ? 'बदलाव प्रकाशित करें' : 'प्रकाशित करें'}
+              {originalStatus === 'PUBLISHED'
+                ? (status === 'DRAFT' ? 'ड्राफ्ट में बदलें' : 'बदलाव प्रकाशित करें')
+                : (status === 'PUBLISHED' ? 'प्रकाशित करें' : 'ड्राफ्ट सहेजें')}
             </button>
           </div>
         </div>
@@ -688,6 +689,7 @@ function PostEditorSession({ postId, onClose }: PostEditorProps) {
                 <input
                   type="text"
                   value={title}
+                  maxLength={150}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="उदा. उप-सहारन अफ्रीका में जलवायु पूंजी के भू-राजनीतिक बदलाव"
                   className="w-full bg-slate-50 dark:bg-sautuk-bg/20 border border-slate-200 dark:border-sautuk-dark/15 text-sautuk-dark text-sm rounded-xl px-4 py-3 outline-none focus:border-sautuk-accent transition-colors font-semibold font-display text-lg"
@@ -704,6 +706,7 @@ function PostEditorSession({ postId, onClose }: PostEditorProps) {
                   <input
                     type="text"
                     value={slug}
+                    maxLength={180}
                     onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}-]/gu, ''))}
                     placeholder="खाली छोड़ने पर शीर्षक से स्वतः उत्पन्न होगा"
                     className="w-full bg-transparent text-sautuk-dark text-sm px-4 py-3 outline-none font-mono"

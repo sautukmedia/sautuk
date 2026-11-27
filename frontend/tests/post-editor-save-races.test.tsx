@@ -41,7 +41,7 @@ it('resumes draft autosave after a manual save completes with newer unsaved inpu
   await advance();
   const title = screen.getByPlaceholderText(/उदा\. उप-सहारन/);
   fireEvent.change(title, { target: { value: 'Manual save snapshot' } });
-  fireEvent.click(screen.getByRole('button', { name: 'प्रकाशित करें' }));
+  fireEvent.click(screen.getByRole('button', { name: 'ड्राफ्ट सहेजें' }));
   await advance();
   expect(writes()).toHaveLength(1);
   fireEvent.change(title, { target: { value: 'New input during manual save' } });

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
@@ -11,9 +12,14 @@ import { Role, User } from '@prisma/client';
 import type { SessionClaims } from './auth.types';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+// Compared against when no usable account exists, so a wrong email takes as
+// long as a wrong password and response timing does not reveal the admin email.
+const UNUSED_PASSWORD_HASH = bcrypt.hashSync('sautuk-timing-equalizer', 10);
+
 @Injectable()
 export class AuthService {
   private googleClient: OAuth2Client;
+  private readonly logger = new Logger(AuthService.name);
 
   constructor(
     private readonly usersService: UsersService,
@@ -65,9 +71,11 @@ export class AuthService {
       return this.generateAuthResponse(user);
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
-      throw new UnauthorizedException(
-        'Google authentication failed: ' + (error as Error).message,
+      // Token-library details stay in the server log, not the response.
+      this.logger.warn(
+        `Google token verification failed: ${(error as Error).message}`,
       );
+      throw new UnauthorizedException('Google authentication failed');
     }
   }
 
@@ -76,25 +84,18 @@ export class AuthService {
     const lowerEmail = email.toLowerCase();
     const adminEmail = (process.env.ADMIN_EMAIL ?? '').toLowerCase();
 
-    // STRICT CHECK: Only admin is whitelisted to log in to dashboard
-    if (lowerEmail !== adminEmail) {
-      throw new UnauthorizedException(
-        'Access denied: Unauthorized email address',
-      );
-    }
-
-    const user = await this.usersService.findByEmail(lowerEmail);
-    if (!user || !user.passwordHash) {
+    // Only the whitelisted admin may log in. Every failure gives the same
+    // answer after the same work, so the admin email cannot be discovered.
+    const user =
+      adminEmail && lowerEmail === adminEmail
+        ? await this.usersService.findByEmail(lowerEmail)
+        : null;
+    const isMatch = await bcrypt.compare(
+      pass,
+      user?.passwordHash ?? UNUSED_PASSWORD_HASH,
+    );
+    if (!user || !user.passwordHash || !isMatch || user.role !== Role.ADMIN) {
       throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const isMatch = await bcrypt.compare(pass, user.passwordHash);
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    if (user.role !== Role.ADMIN) {
-      throw new UnauthorizedException('Access denied: Insufficient privileges');
     }
 
     return this.generateAuthResponse(user);
@@ -130,6 +131,16 @@ export class AuthService {
         role: user.role,
       },
     };
+  }
+
+  // When a refresh token stops being valid, for the cookie that carries it.
+  refreshTokenExpiry(refreshToken: string): Date {
+    const claims = this.jwtService.decode<{ exp?: number } | null>(
+      refreshToken,
+    );
+    return typeof claims?.exp === 'number'
+      ? new Date(claims.exp * 1000)
+      : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   }
 
   // Refresh Token validation

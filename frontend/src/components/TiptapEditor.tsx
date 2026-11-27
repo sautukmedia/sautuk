@@ -197,7 +197,11 @@ export default function TiptapEditor({ content, onChange, placeholder = 'यह�
     const validUrl = /^https?:\/\//.test(linkUrl) ? linkUrl : `https://${linkUrl}`;
 
     if (!isTextSelected && linkText.trim()) {
-      editor.chain().focus().insertContent(`<a href="${validUrl}">${linkText}</a> `).run();
+      // Insert structured content so quotes or markup in the text or URL stay literal.
+      editor.chain().focus().insertContent([
+        { type: 'text', text: linkText, marks: [{ type: 'link', attrs: { href: validUrl } }] },
+        { type: 'text', text: ' ' },
+      ]).run();
     } else {
       editor.chain().focus().extendMarkRange('link').setLink({ href: validUrl }).run();
     }

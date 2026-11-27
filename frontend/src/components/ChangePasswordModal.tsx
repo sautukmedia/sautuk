@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { responseError } from '../services/http-error';
 import { Lock, X, Loader2, Eye, EyeOff } from 'lucide-react';
 import { apiFetch } from '../services/api';
 import { useToastStore } from '../store/useToastStore';
@@ -49,8 +50,7 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'पासवर्ड बदलने में विफल');
+        throw await responseError(res, 'पासवर्ड बदलने में विफल');
       }
 
       useAuthStore.getState().clearAuth();

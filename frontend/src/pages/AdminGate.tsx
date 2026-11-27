@@ -1,4 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
+import { useDarkMode } from '../theme';
+import { responseError } from '../services/http-error';
 import { Link, useSearchParams } from 'react-router-dom';
 import { GoogleOAuthProvider, GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import { useAuthStore } from '../store/useAuthStore';
@@ -28,19 +30,7 @@ export default function AdminGate() {
   const isCreating = searchParams.get('action') === 'new';
   const editingPostId = searchParams.get('action') === 'edit' ? searchParams.get('id') : null;
 
-  // Theme state
-  const [darkMode, setDarkMode] = useState(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-
-  // Sync theme
-  useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [darkMode]);
+  const [darkMode, toggleDarkMode] = useDarkMode();
 
   // Check active session on mount (silent refresh token exchange)
   useEffect(() => {
@@ -93,8 +83,7 @@ export default function AdminGate() {
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Login failed');
+        throw await responseError(res, 'Login failed');
       }
 
       const data = await res.json();
@@ -118,8 +107,7 @@ export default function AdminGate() {
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Google OAuth authentication failed');
+        throw await responseError(res, 'Google OAuth authentication failed');
       }
 
       const data = await res.json();
@@ -178,7 +166,7 @@ export default function AdminGate() {
               
               <button
                 type="button"
-                onClick={() => setDarkMode(!darkMode)}
+                onClick={toggleDarkMode}
                 className="inline-flex items-center justify-center p-2 rounded-full bg-sautuk-dark/5 dark:bg-white/5 hover:scale-105 transition-all text-sautuk-dark cursor-pointer"
                 title="Toggle theme"
               >
@@ -285,7 +273,7 @@ export default function AdminGate() {
         <div className="absolute top-4 right-4">
           <button
             type="button"
-            onClick={() => setDarkMode(!darkMode)}
+            onClick={toggleDarkMode}
             className="p-2.5 rounded-full bg-sautuk-dark/5 dark:bg-white/5 hover:scale-105 transition-all text-sautuk-dark cursor-pointer"
             title="Toggle theme"
           >

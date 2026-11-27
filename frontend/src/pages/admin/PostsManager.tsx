@@ -1,4 +1,5 @@
 import type { PostSummary } from '../../services/types';
+import { responseError } from '../../services/http-error';
 import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
@@ -73,8 +74,7 @@ export default function PostsManager({ onCreateClick, onEditClick }: PostsManage
         body: JSON.stringify({ status, expectedUpdatedAt: posts?.find(post => post.id === id)?.updatedAt }),
       });
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Failed to update post status');
+        throw await responseError(res, 'Failed to update post status');
       }
       return res.json();
     },
@@ -95,8 +95,7 @@ export default function PostsManager({ onCreateClick, onEditClick }: PostsManage
         body: JSON.stringify({ featured, expectedUpdatedAt: posts?.find(post => post.id === id)?.updatedAt }),
       });
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Failed to update featured status');
+        throw await responseError(res, 'Failed to update featured status');
       }
       return res.json();
     },

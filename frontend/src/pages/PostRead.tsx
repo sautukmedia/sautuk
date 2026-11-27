@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { useDarkMode } from '../theme';
+import { responseMessage } from '../services/http-error';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useScroll, useSpring } from 'framer-motion';
@@ -46,19 +48,7 @@ export default function PostRead() {
   const [subscribeSuccess, setSubscribeSuccess] = useState(false);
   const viewLoggedRef = useRef<string | null>(null);
   
-  // Theme state
-  const [darkMode, setDarkMode] = useState(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-
-  // Sync theme
-  useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [darkMode]);
+  const [darkMode, toggleDarkMode] = useDarkMode();
 
   // Fetch the article details
   const { data: post, isLoading, isError } = useQuery({
@@ -76,8 +66,13 @@ export default function PostRead() {
     if (!slug || !post) return;
     if (viewLoggedRef.current === post.id) return;
 
+    // Count one view per article per browser session, not one per reload.
+    const viewedKey = `sautuk:viewed:${post.id}`;
+    try { if (sessionStorage.getItem(viewedKey)) return; } catch { /* Storage blocked: count normally. */ }
+
     const timer = setTimeout(() => {
       viewLoggedRef.current = post.id;
+      try { sessionStorage.setItem(viewedKey, '1'); } catch { /* Storage blocked. */ }
       apiFetch(`/posts/${post.id || slug}/view`, {
         method: 'POST',
       }).catch((err) => {
@@ -178,8 +173,9 @@ export default function PostRead() {
         body: JSON.stringify({ email }),
       });
 
-      const result = await res.json();
-      setSubscribeMsg(result.message || 'Subscribed successfully!');
+      setSubscribeMsg(res.status === 429
+        ? 'बहुत अधिक प्रयास हुए। कृपया एक मिनट बाद फिर से प्रयास करें।'
+        : (await responseMessage(res)) || (res.ok ? 'Subscribed successfully!' : 'सदस्यता नहीं हो सकी। कृपया फिर से प्रयास करें।'));
       
       if (res.ok) {
         setSubscribeSuccess(true);
@@ -258,7 +254,7 @@ export default function PostRead() {
           </Link>
 
           <button
-            onClick={() => setDarkMode(!darkMode)}
+            onClick={toggleDarkMode}
             className="p-2.5 rounded-full bg-sautuk-dark/5 dark:bg-white/5 hover:scale-105 transition-all text-sautuk-dark cursor-pointer"
             title="थीम बदलें"
           >

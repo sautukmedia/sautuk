@@ -115,7 +115,8 @@ export class AuthController {
       httpOnly: true,
       secure: isProd,
       sameSite: isProd ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days (matches JWT expiration)
+      // Expire together with the token itself (JWT_REFRESH_EXPIRES_IN).
+      expires: this.authService.refreshTokenExpiry(token),
     });
   }
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { responseError } from '../../services/http-error';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../services/api';
 import { Plus, Edit2, Trash2, Check, X, Loader2, Tag as TagIcon, FolderOpen, AlertCircle } from 'lucide-react';
@@ -51,8 +52,7 @@ export default function CategoriesTagsManager() {
         body: JSON.stringify({ name, slug }),
       });
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Creation failed');
+        throw await responseError(res, 'Creation failed');
       }
       return res.json();
     },
@@ -79,8 +79,7 @@ export default function CategoriesTagsManager() {
         body: JSON.stringify({ name, slug }),
       });
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Update failed');
+        throw await responseError(res, 'Update failed');
       }
       return res.json();
     },
@@ -100,8 +99,7 @@ export default function CategoriesTagsManager() {
         method: 'DELETE',
       });
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Deletion failed');
+        throw await responseError(res, 'Deletion failed');
       }
       return res.json();
     },

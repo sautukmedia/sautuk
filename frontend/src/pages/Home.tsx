@@ -1,4 +1,6 @@
 import type { Taxonomy } from '../services/types';
+import { useDarkMode } from '../theme';
+import { responseMessage } from '../services/http-error';
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -85,19 +87,7 @@ export default function Home() {
     }
   };
 
-  // Theme state
-  const [darkMode, setDarkMode] = useState(() => {
-    return document.documentElement.classList.contains('dark');
-  });
-
-  // Sync theme
-  useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [darkMode]);
+  const [darkMode, toggleDarkMode] = useDarkMode();
 
   // Debounce search input
   useEffect(() => {
@@ -174,8 +164,9 @@ export default function Home() {
         body: JSON.stringify({ email }),
       });
 
-      const result = await res.json();
-      setSubscribeMsg(result.message || 'Subscribed successfully!');
+      setSubscribeMsg(res.status === 429
+        ? 'बहुत अधिक प्रयास हुए। कृपया एक मिनट बाद फिर से प्रयास करें।'
+        : (await responseMessage(res)) || (res.ok ? 'Subscribed successfully!' : 'सदस्यता नहीं हो सकी। कृपया फिर से प्रयास करें।'));
 
       if (res.ok) {
         setSubscribeSuccess(true);
@@ -249,7 +240,7 @@ export default function Home() {
             </div>
 
             <button
-              onClick={() => setDarkMode(!darkMode)}
+              onClick={toggleDarkMode}
               className="p-2.5 rounded-full bg-sautuk-dark/5 dark:bg-white/5 hover:scale-105 transition-all text-sautuk-dark cursor-pointer"
               title="Toggle theme"
             >
@@ -280,6 +271,8 @@ export default function Home() {
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
+            // Releasing outside the carousel must not leave it in drag mode.
+            onMouseLeave={() => setIsMouseDown(false)}
           >
             {carouselSlides.map((slide, idx: number) => {
               const isActive = idx === activeCarouselIndex;
