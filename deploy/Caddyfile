@@ -1,0 +1,28 @@
+# Public entry point for the Sautuk API (TLS certificates are issued automatically).
+# Caddy is the only container with public ports. It replaces any client-supplied
+# X-Forwarded-For with the real client address, and the API trusts only Caddy's
+# fixed address on the private network (TRUST_PROXY), so rate limits see real IPs.
+
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	# Uploads are capped at 10 MB by the API; leave room for multipart overhead.
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy {
+		# Every healthy API container joins the private network under this alias,
+		# so a new release is added and the old one drained without downtime.
+		dynamic a {
+			name sautuk-api
+			port 3000
+			refresh 1s
+			versions ipv4
+		}
+		lb_policy round_robin
+		# Retry another container if one is restarting or shutting down.
+		lb_try_duration 10s
+		fail_duration 30s
+	}
+}

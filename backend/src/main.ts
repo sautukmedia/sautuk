@@ -8,7 +8,13 @@ import { parseTrustedProxies } from './config/trusted-proxies';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.set('trust proxy', parseTrustedProxies(process.env.TRUST_PROXY));
+  const trustedProxies = parseTrustedProxies(process.env.TRUST_PROXY);
+  app.set('trust proxy', trustedProxies);
+  if (process.env.NODE_ENV === 'production' && !trustedProxies.length) {
+    console.warn(
+      '⚠️ TRUST_PROXY is not set: behind a reverse proxy every client shares one rate limit. Set it to the proxy address.',
+    );
+  }
   app.enableShutdownHooks();
 
   // Apply Helmet for security headers

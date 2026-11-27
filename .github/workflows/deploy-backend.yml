@@ -3,7 +3,7 @@ name: Deploy Backend to EC2
 on:
   push:
     branches: [main]
-    paths: ['backend/**', 'frontend/**', '.github/**']
+    paths: ['backend/**', 'frontend/**', 'deploy/**', '.github/**']
   pull_request:
     branches: [main]
 
@@ -39,6 +39,10 @@ jobs:
           bun run build
       - name: Verify deployment script syntax
         run: bash -n .github/scripts/deploy-backend.sh
+      - name: Verify reverse proxy configuration
+        run: |
+          docker run --rm -e API_DOMAIN=api.example.test -v "$PWD/deploy:/etc/caddy:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build production container
         run: docker build --target runner -t sautuk-backend:${{ github.sha }} backend
 
