@@ -100,7 +100,13 @@ export async function getPosts(filters: { categoryId?: string; tagId?: string; q
 
 // Fetch single post by ID or Slug (public or admin)
 export async function getPost(idOrSlug: string): Promise<Post> {
-  const res = await apiFetch(`/posts/${idOrSlug}`);
+  let res = await apiFetch(`/posts/${idOrSlug}`);
+  // Drafts are hidden (404) without a session. A new tab, such as the admin
+  // preview link, starts with no in-memory token, so restore it from the
+  // refresh cookie once and retry before treating the article as missing.
+  if (res.status === 404 && !useAuthStore.getState().accessToken && (await refreshAccessToken())) {
+    res = await apiFetch(`/posts/${idOrSlug}`);
+  }
   if (!res.ok) {
     const err = await res.json();
     throw new Error(err.message || 'Failed to fetch post');
