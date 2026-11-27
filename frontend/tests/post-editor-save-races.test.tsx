@@ -56,6 +56,31 @@ it('resumes draft autosave after a manual save completes with newer unsaved inpu
   });
 });
 
+it('waits for an in-flight autosave of a new article before publishing it, creating one post', async () => {
+  let finishAutosave!: (value: Response) => void;
+  vi.mocked(apiFetch).mockImplementation(async (_path, options) => {
+    if (options?.method === 'POST') return new Promise<Response>(resolve => { finishAutosave = resolve; });
+    if (options?.method === 'PATCH') return response({ ...basePost, id: 'created', status: 'PUBLISHED', updatedAt: savedVersion });
+    return response([]);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><PostEditor postId={null} onClose={vi.fn()} /></QueryClientProvider>);
+  await advance();
+  fireEvent.change(screen.getByPlaceholderText(/उदा\. उप-सहारन/), { target: { value: 'Brand new story' } });
+  await advance(3500);
+  expect(writes()).toHaveLength(1);
+  // The confirm dialog for a draft save is skipped; the manual save is requested mid-autosave.
+  fireEvent.submit(screen.getByPlaceholderText(/उदा\. उप-सहारन/).closest('form')!);
+  await advance();
+  expect(writes()).toHaveLength(1);
+  await act(async () => finishAutosave(response({ ...basePost, id: 'created', title: 'Brand new story', status: 'DRAFT', updatedAt: oldVersion })));
+  await advance();
+  expect(writes()).toHaveLength(2);
+  expect(writes()[1][0]).toBe('/posts/created');
+  expect(writes()[1][1]!.method).toBe('PATCH');
+  expect(JSON.parse(writes()[1][1]!.body as string)).toMatchObject({ title: 'Brand new story', expectedUpdatedAt: oldVersion });
+});
+
 it('rebases the preserved published working copy onto the version returned by a completed save', async () => {
   let finish!: (value: Response) => void;
   vi.mocked(apiFetch).mockImplementation(async (path, options) => {

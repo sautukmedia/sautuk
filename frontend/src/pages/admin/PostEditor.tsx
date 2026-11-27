@@ -546,11 +546,25 @@ function PostEditorSession({ postId, onClose }: PostEditorProps) {
     executeSave();
   };
 
+  // A save confirmed while an autosave request is in flight must wait for it:
+  // otherwise a new article is POSTed twice, or an existing one is PATCHed
+  // with a version the autosave is about to replace (a false conflict).
+  const pendingSaveRef = useRef(false);
+  const { mutate: save } = saveMutation;
   const executeSave = () => {
     isSavingRef.current = true;
-    saveMutation.mutate(snapshot());
     setConfirmModalConfig(null);
+    if (isAutosaving) {
+      pendingSaveRef.current = true;
+      return;
+    }
+    save(snapshot());
   };
+  useEffect(() => {
+    if (isAutosaving || !pendingSaveRef.current) return;
+    pendingSaveRef.current = false;
+    save(latestSnapshotRef.current);
+  }, [isAutosaving, save]);
 
   const requestClose = () => {
     if (!checkIsDirty()) return onClose();
