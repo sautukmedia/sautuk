@@ -10,6 +10,7 @@ import {
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { invalidateContentCache } from '../../common/content-cache';
+import { PostStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -140,11 +141,27 @@ export class CategoriesService {
     return result;
   }
 
-  // Delete Category
+  // Delete Category. Published articles must have a category, so a category in
+  // use by any live article cannot be deleted; drafts simply become uncategorized.
   async remove(id: string) {
-    await this.findOne(id);
-    const result = await this.prisma.category.delete({
-      where: { id },
+    const result = await this.prisma.$transaction(async (db) => {
+      // Locking the row makes concurrent writes that reference this category
+      // (which take a key-share lock on it) finish first, so the count is exact.
+      const locked = await db.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM "Category" WHERE id = ${id} FOR UPDATE`;
+      if (!locked.length) {
+        throw new NotFoundException(`Category with ID '${id}' not found`);
+      }
+      const publishedCount = await db.post.count({
+        where: { categoryId: id, status: PostStatus.PUBLISHED },
+      });
+      if (publishedCount > 0) {
+        throw new ConflictException(
+          `इस श्रेणी में ${publishedCount} प्रकाशित लेख हैं। श्रेणी हटाने से पहले उन लेखों को किसी अन्य श्रेणी में ले जाएँ।`,
+        );
+      }
+      return db.category.delete({ where: { id } });
     });
     await invalidateContentCache(this.cache);
     return result;

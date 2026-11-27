@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../services/api';
 import { Plus, Edit2, Trash2, Check, X, Loader2, Tag as TagIcon, FolderOpen, AlertCircle } from 'lucide-react';
+import ConfirmModal from '../../components/ConfirmModal';
 
 interface TaxonomyItem {
   id: string;
@@ -23,6 +24,7 @@ export default function CategoriesTagsManager() {
   const [editType, setEditType] = useState<'category' | 'tag' | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ type: 'categories' | 'tags'; item: TaxonomyItem } | null>(null);
 
   // Queries
   const { data: categories = [], isLoading: loadingCats } = useQuery<TaxonomyItem[]>({
@@ -105,12 +107,21 @@ export default function CategoriesTagsManager() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: [variables.type] });
+      // Deleted taxonomy is removed from articles, so refresh every post listing.
+      queryClient.invalidateQueries({ queryKey: ['admin-posts'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
       setErrorMsg(null);
     },
     onError: (err) => {
       setErrorMsg(err.message);
     },
   });
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    deleteMutation.mutate({ type: pendingDelete.type, id: pendingDelete.item.id });
+    setPendingDelete(null);
+  };
 
   const startEdit = (item: TaxonomyItem, type: 'category' | 'tag') => {
     setEditingId(item.id);
@@ -264,7 +275,8 @@ export default function CategoriesTagsManager() {
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
-                              onClick={() => deleteMutation.mutate({ type: 'categories', id: cat.id })}
+                              onClick={() => setPendingDelete({ type: 'categories', item: cat })}
+                              aria-label={`श्रेणी "${cat.name}" हटाएँ`}
                               disabled={deleteMutation.isPending && deleteMutation.variables?.id === cat.id}
                               className="text-sautuk-cta hover:bg-red-50 p-1.5 rounded-lg transition-colors disabled:opacity-50"
                             >
@@ -398,7 +410,8 @@ export default function CategoriesTagsManager() {
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
-                              onClick={() => deleteMutation.mutate({ type: 'tags', id: tag.id })}
+                              onClick={() => setPendingDelete({ type: 'tags', item: tag })}
+                              aria-label={`टैग "${tag.name}" हटाएँ`}
                               disabled={deleteMutation.isPending && deleteMutation.variables?.id === tag.id}
                               className="text-sautuk-cta hover:bg-red-50 p-1.5 rounded-lg transition-colors disabled:opacity-50"
                             >
@@ -416,6 +429,19 @@ export default function CategoriesTagsManager() {
         </div>
 
       </div>
+
+      {pendingDelete && (
+        <ConfirmModal
+          isOpen
+          title={pendingDelete.type === 'categories' ? 'श्रेणी हटाएँ?' : 'टैग हटाएँ?'}
+          message={pendingDelete.type === 'categories'
+            ? `श्रेणी "${pendingDelete.item.name}" स्थायी रूप से हट जाएगी। इसके ड्राफ्ट लेख बिना श्रेणी के हो जाएँगे। यदि कोई प्रकाशित लेख इस श्रेणी में है, तो पहले उसे किसी अन्य श्रेणी में ले जाना होगा।`
+            : `टैग "${pendingDelete.item.name}" स्थायी रूप से हट जाएगा और सभी लेखों से निकाल दिया जाएगा।`}
+          confirmText="हां, हटाएं (Delete)"
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
     </div>
   );
 }
