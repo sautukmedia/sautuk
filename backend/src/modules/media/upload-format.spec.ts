@@ -27,4 +27,29 @@ describe('media file verification', () => {
       validateUploadFormat(Buffer.from('%PDF-1.7\n'), 'application/pdf'),
     ).toMatchObject({ extension: '.pdf', attachment: true });
   });
+  it('accepts a legacy Word .doc by its OLE2 signature', () => {
+    const doc = Buffer.concat([
+      Buffer.from('d0cf11e0a1b11ae1', 'hex'),
+      Buffer.alloc(504),
+    ]);
+    expect(validateUploadFormat(doc, 'application/msword')).toEqual({
+      extension: '.doc',
+      mime: 'application/msword',
+      attachment: true,
+    });
+  });
+  it('rejects a .doc whose signature is truncated or altered', () => {
+    expect(() =>
+      validateUploadFormat(
+        Buffer.from('d0cf11e0a1b11e', 'hex'),
+        'application/msword',
+      ),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      validateUploadFormat(
+        Buffer.from('d0cf11e0a1b11ae0', 'hex'),
+        'application/msword',
+      ),
+    ).toThrow(BadRequestException);
+  });
 });

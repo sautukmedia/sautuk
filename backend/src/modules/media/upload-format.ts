@@ -42,7 +42,8 @@ export function validateUploadFormat(bytes: Buffer, declaredType: string) {
       attachment: true,
       matches: bytes
         .subarray(0, 8)
-        .equals(Buffer.from('d0cf11e0a1b11e1', 'hex')),
+        // OLE2 compound-document signature used by legacy .doc files.
+        .equals(Buffer.from('d0cf11e0a1b11ae1', 'hex')),
     },
     {
       mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
